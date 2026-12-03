@@ -48,6 +48,14 @@
   .unit .u { color: var(--muted); margin-right: 6px; }
   .unit b { font-weight: 600; }
   .tip .sub { color: var(--muted); font-size: 12px; }
+  .store { margin-top: 10px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; max-width: 360px; }
+  .store table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .store th, .store td { padding: 5px 10px; text-align: right; white-space: nowrap; }
+  .store th:first-child, .store td:first-child { text-align: left; color: var(--muted); font-weight: 500; }
+  .store thead th { background: var(--chip); font-size: 12px; font-weight: 600; }
+  .store tbody tr + tr td { border-top: 1px solid var(--border); }
+  .store .buy { color: var(--up); } .store .sell { color: var(--down); }
+  .est { font-size: 10px; border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; margin-left: 4px; }
 </style>
 </head>
 <body>
@@ -60,6 +68,15 @@
       <div class="units">
         <span class="unit"><span class="u">1돈 (3.75g)</span><b id="pDonUsd"></b> <span id="pDonKrw"></span></span>
         <span class="unit"><span class="u">1g</span><b id="pGUsd"></b> <span id="pGKrw"></span></span>
+      </div>
+      <div class="store">
+        <table>
+          <thead><tr><th>예상 매장가<span class="est">추정</span></th><th class="buy">살 때</th><th class="sell">팔 때</th></tr></thead>
+          <tbody>
+            <tr><td>1돈 (3.75g)</td><td id="sDonBuy"></td><td id="sDonSell"></td></tr>
+            <tr><td>1g</td><td id="sGBuy"></td><td id="sGSell"></td></tr>
+          </tbody>
+        </table>
       </div>
     </div>
     <div class="fx" aria-label="오늘 환율">
@@ -83,7 +100,8 @@
   <div class="foot">
     그래프 위에 마우스를 올리거나 손가락으로 누른 채 좌우로 움직이면 날짜별 가격이 나와요.
     괄호 안 원화는 날짜와 상관없이 <b>오늘 환율</b>로 계산한 값이에요.
-    1돈·1g 가격은 국제 시세를 환산한 값이라 국내 금은방 가격(부가세·수수료 포함)과는 차이가 있어요.<br>
+    1돈·1g 가격은 국제 시세를 환산한 값이라 국내 금은방 가격(부가세·수수료 포함)과는 차이가 있어요.
+    예상 매장가는 환산값에 부가세 10%와 수수료 약 3%를 더한 값(살 때), 약 4%를 뺀 값(팔 때)으로 계산한 추정치예요.<br>
     데이터: <a href="https://github.com/fawazahmed0/exchange-api" target="_blank" rel="noopener">fawazahmed0/exchange-api</a> (일별 종가 기준, 실시간 시세와 차이가 있을 수 있어요) · <span id="src"></span>
   </div>
 </div>
@@ -99,6 +117,9 @@ const usd = v => "$" + v.toLocaleString("en-US", { minimumFractionDigits: 2, max
 const krw = v => "₩" + Math.round(v).toLocaleString("ko-KR");
 const fxRate = () => data[data.length - 1].k;
 const OZ = 31.1034768; // 1트로이온스 = 31.1034768g
+// 예상 매장가 비율: 실제 매장 가격과 비교해 보고 여기 숫자만 고치면 돼요
+const BUY_RATE = 1.10 * 1.03; // 살 때: 부가세 10% + 수수료 약 3%
+const SELL_RATE = 0.96;       // 팔 때: 약 4% 차감
 const fmtDate = d => { const [y, m, dd] = d.split("-"); return `${y}.${m}.${dd}`; };
 const shortDate = d => { const [, m, dd] = d.split("-"); return `${+m}/${+dd}`; };
 
@@ -109,6 +130,9 @@ function header(i) {
   const g1 = p.g / OZ, don = g1 * 3.75;
   $("pDonUsd").textContent = usd(don); $("pDonKrw").textContent = `(${krw(don * fxRate())})`;
   $("pGUsd").textContent = usd(g1); $("pGKrw").textContent = `(${krw(g1 * fxRate())})`;
+  const gW = g1 * fxRate();
+  $("sDonBuy").textContent = krw(gW * 3.75 * BUY_RATE); $("sDonSell").textContent = krw(gW * 3.75 * SELL_RATE);
+  $("sGBuy").textContent = krw(gW * BUY_RATE); $("sGSell").textContent = krw(gW * SELL_RATE);
   $("pDate").textContent = fmtDate(p.d) + (i === view.length - 1 && hover < 0 ? " 기준" : "");
   const chg = $("pChg");
   if (prev) {
@@ -176,7 +200,8 @@ function show(i) {
   $("cc").setAttribute("cx", cx); $("cc").setAttribute("cy", cy);
   const don = p.g / OZ * 3.75;
   tip.innerHTML = `${fmtDate(p.d)}<br><b>${usd(p.g)}</b> (${krw(p.g * fxRate())})` +
-    `<br><span class="sub">1돈 ${usd(don)} (${krw(don * fxRate())})</span>`;
+    `<br><span class="sub">1돈 ${usd(don)} (${krw(don * fxRate())})</span>` +
+    `<br><span class="sub">1돈 살 때 ${krw(don * fxRate() * BUY_RATE)} · 팔 때 ${krw(don * fxRate() * SELL_RATE)}</span>`;
   tip.style.display = "block";
   const tw = tip.offsetWidth, W = chart.clientWidth;
   let left = cx + 12; if (left + tw > W - 4) left = cx - tw - 12;
