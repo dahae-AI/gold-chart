@@ -1,0 +1,232 @@
+<p>
+  test (a) "b"
+</p>
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>금 시세 차트</title>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1f2328; --muted: #6b7280; --grid: #eceef1;
+    --line: #b8860b; --fill: rgba(184,134,11,.12); --up: #d1242f; --down: #1f6feb;
+    --chip: #f5f3ec; --card: #ffffff; --border: #e5e7eb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #191919; --fg: #ececec; --muted: #9b9b9b; --grid: #2c2c2c;
+      --line: #e3b341; --fill: rgba(227,179,65,.14); --up: #ff6b6b; --down: #58a6ff;
+      --chip: #262420; --card: #202020; --border: #333;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg);
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", sans-serif; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 16px; }
+  .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .title { font-size: 14px; color: var(--muted); margin: 0 0 4px; }
+  .price { font-size: 28px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .krw { font-size: 16px; font-weight: 500; color: var(--muted); }
+  .sel { font-size: 13px; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; min-height: 18px; }
+  .chg.up { color: var(--up); } .chg.down { color: var(--down); }
+  .fx { background: var(--chip); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; text-align: right; }
+  .fx .lbl { font-size: 11px; color: var(--muted); }
+  .fx .val { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .tabs { display: flex; gap: 6px; margin: 14px 0 6px; }
+  .tabs button { border: 1px solid var(--border); background: var(--card); color: var(--fg);
+    border-radius: 999px; padding: 5px 12px; font-size: 13px; cursor: pointer; }
+  .tabs button[aria-pressed="true"] { background: var(--line); border-color: var(--line); color: #fff; }
+  .chart { position: relative; }
+  svg { display: block; width: 100%; height: 300px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+  .tip { position: absolute; top: 6px; pointer-events: none; background: var(--card); border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 10px; font-size: 13px; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,.12);
+    font-variant-numeric: tabular-nums; display: none; }
+  .tip b { font-size: 14px; }
+  .foot { font-size: 11px; color: var(--muted); margin-top: 8px; line-height: 1.6; }
+  .foot a { color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div>
+      <p class="title">금 시세 (국제 현물, 1트로이온스 기준)</p>
+      <div class="price"><span id="pUsd">—</span> <span class="krw" id="pKrw"></span></div>
+      <div class="sel"><span id="pDate"></span> <span class="chg" id="pChg"></span></div>
+    </div>
+    <div class="fx" aria-label="오늘 환율">
+      <div class="lbl">USD/KRW 환율</div>
+      <div class="val" id="fxVal">—</div>
+      <div class="lbl" id="fxDate"></div>
+    </div>
+  </div>
+
+  <div class="tabs" role="group" aria-label="기간">
+    <button data-days="7">1주</button>
+    <button data-days="30" aria-pressed="true">1개월</button>
+    <button data-days="90">3개월</button>
+  </div>
+
+  <div class="chart" id="chart">
+    <svg id="svg" role="img" aria-label="날짜별 금 시세 선 그래프"></svg>
+    <div class="tip" id="tip"></div>
+  </div>
+
+  <div class="foot">
+    그래프 위에 마우스를 올리거나 손가락으로 누른 채 좌우로 움직이면 날짜별 가격이 나와요.
+    괄호 안 원화는 날짜와 상관없이 <b>오늘 환율</b>로 계산한 값이에요.<br>
+    데이터: <a href="https://github.com/fawazahmed0/exchange-api" target="_blank" rel="noopener">fawazahmed0/exchange-api</a> (일별 종가 기준, 실시간 시세와 차이가 있을 수 있어요) · <span id="src"></span>
+  </div>
+</div>
+
+<script>
+// 페이지에 저장된 기본 데이터 (실시간 조회가 막힌 환경에서 사용)
+const BAKED = [{"d":"2026-09-04","g":4468.05,"k":1355.65},{"d":"2026-09-05","g":4428.95,"k":1345.51},{"d":"2026-09-06","g":4428.95,"k":1345.31},{"d":"2026-09-07","g":4402.67,"k":1345.97},{"d":"2026-09-08","g":4438.16,"k":1340.07},{"d":"2026-09-09","g":4373.29,"k":1338.29},{"d":"2026-09-10","g":4410.34,"k":1337.18},{"d":"2026-09-11","g":4303.09,"k":1345.05},{"d":"2026-09-12","g":4348.37,"k":1340.92},{"d":"2026-09-13","g":4348.36,"k":1341.18},{"d":"2026-09-14","g":4329.68,"k":1344.33},{"d":"2026-09-15","g":4304.50,"k":1353.90},{"d":"2026-09-16","g":4325.94,"k":1364.82},{"d":"2026-09-17","g":4294.59,"k":1380.18},{"d":"2026-09-18","g":4352.88,"k":1385.45},{"d":"2026-09-19","g":4380.04,"k":1386.41},{"d":"2026-09-20","g":4380.04,"k":1386.18},{"d":"2026-09-21","g":4364.64,"k":1383.83},{"d":"2026-09-22","g":4337.35,"k":1358.38},{"d":"2026-09-23","g":4346.54,"k":1352.31},{"d":"2026-09-24","g":4284.18,"k":1371.19},{"d":"2026-09-25","g":4269.90,"k":1361.27},{"d":"2026-09-26","g":4286.14,"k":1354.92},{"d":"2026-09-27","g":4286.14,"k":1354.98},{"d":"2026-09-28","g":4198.34,"k":1358.07},{"d":"2026-09-29","g":4129.10,"k":1358.19},{"d":"2026-09-30","g":4181.49,"k":1355.17},{"d":"2026-10-01","g":4182.57,"k":1357.74},{"d":"2026-10-02","g":4185.41,"k":1356.55},{"d":"2026-10-03","g":4137.55,"k":1343.04},{"d":"2026-10-04","g":4137.54,"k":1343.25},{"d":"2026-10-05","g":4131.88,"k":1346.58},{"d":"2026-10-06","g":4122.70,"k":1342.46},{"d":"2026-10-07","g":4132.77,"k":1338.62},{"d":"2026-10-08","g":4125.82,"k":1337.43},{"d":"2026-10-09","g":4198.91,"k":1341.28},{"d":"2026-10-10","g":4195.82,"k":1340.29},{"d":"2026-10-11","g":4195.81,"k":1340.39},{"d":"2026-10-12","g":4186.27,"k":1335.78},{"d":"2026-10-13","g":4188.41,"k":1345.24},{"d":"2026-10-14","g":4158.44,"k":1337.68},{"d":"2026-10-15","g":4144.70,"k":1348.25},{"d":"2026-10-16","g":4182.94,"k":1343.15},{"d":"2026-10-17","g":4164.68,"k":1334.71},{"d":"2026-10-18","g":4164.67,"k":1334.60},{"d":"2026-10-19","g":4180.55,"k":1331.89},{"d":"2026-10-20","g":4122.68,"k":1325.61},{"d":"2026-10-21","g":4120.33,"k":1325.12},{"d":"2026-10-22","g":4091.63,"k":1323.05},{"d":"2026-10-23","g":4010.30,"k":1324.26},{"d":"2026-10-24","g":3993.62,"k":1323.47},{"d":"2026-10-25","g":3993.62,"k":1324.10},{"d":"2026-10-26","g":4008.31,"k":1321.55},{"d":"2026-10-27","g":4020.19,"k":1324.16},{"d":"2026-10-28","g":4036.09,"k":1342.16},{"d":"2026-10-29","g":4045.43,"k":1336.07},{"d":"2026-10-30","g":4000.66,"k":1336.87},{"d":"2026-10-31","g":3875.36,"k":1333.53},{"d":"2026-11-01","g":3875.36,"k":1336.00},{"d":"2026-11-02","g":3906.64,"k":1342.48},{"d":"2026-11-03","g":3920.36,"k":1340.70},{"d":"2026-11-04","g":3981.65,"k":1340.78},{"d":"2026-11-05","g":4116.46,"k":1342.96},{"d":"2026-11-06","g":4042.89,"k":1361.38},{"d":"2026-11-07","g":4065.98,"k":1364.28},{"d":"2026-11-08","g":4065.99,"k":1364.34},{"d":"2026-11-09","g":4121.48,"k":1352.47},{"d":"2026-11-10","g":4121.18,"k":1336.79},{"d":"2026-11-11","g":4060.25,"k":1333.53},{"d":"2026-11-12","g":3972.79,"k":1331.27},{"d":"2026-11-13","g":3904.21,"k":1334.77},{"d":"2026-11-14","g":3874.43,"k":1337.04},{"d":"2026-11-15","g":3874.43,"k":1336.74},{"d":"2026-11-16","g":3849.86,"k":1333.88},{"d":"2026-11-17","g":3876.96,"k":1337.00},{"d":"2026-11-18","g":3778.77,"k":1332.96},{"d":"2026-11-19","g":3728.87,"k":1329.30},{"d":"2026-11-20","g":3550.43,"k":1335.89},{"d":"2026-11-21","g":3532.82,"k":1345.95},{"d":"2026-11-22","g":3537.29,"k":1346.04},{"d":"2026-11-23","g":3624.02,"k":1344.07},{"d":"2026-11-24","g":3618.15,"k":1342.76},{"d":"2026-11-25","g":3525.10,"k":1342.40},{"d":"2026-11-26","g":3570.57,"k":1342.84},{"d":"2026-11-27","g":3655.08,"k":1335.92},{"d":"2026-11-28","g":3654.49,"k":1333.75},{"d":"2026-11-29","g":3654.51,"k":1334.51},{"d":"2026-11-30","g":3661.51,"k":1329.21},{"d":"2026-12-01","g":3609.56,"k":1328.17},{"d":"2026-12-02","g":3661.02,"k":1325.83}];
+
+let data = BAKED, days = 30, view = [], hover = -1;
+const $ = id => document.getElementById(id);
+const svg = $("svg"), tip = $("tip"), chart = $("chart");
+const usd = v => "$" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const krw = v => "₩" + Math.round(v).toLocaleString("ko-KR");
+const fxRate = () => data[data.length - 1].k;
+const fmtDate = d => { const [y, m, dd] = d.split("-"); return `${y}.${m}.${dd}`; };
+const shortDate = d => { const [, m, dd] = d.split("-"); return `${+m}/${+dd}`; };
+
+function header(i) {
+  const p = view[i], prev = i > 0 ? view[i - 1] : null;
+  $("pUsd").textContent = usd(p.g);
+  $("pKrw").textContent = `(${krw(p.g * fxRate())})`;
+  $("pDate").textContent = fmtDate(p.d) + (i === view.length - 1 && hover < 0 ? " 기준" : "");
+  const chg = $("pChg");
+  if (prev) {
+    const diff = p.g - prev.g, pct = diff / prev.g * 100;
+    chg.textContent = `전일 대비 ${diff >= 0 ? "▲" : "▼"} ${usd(Math.abs(diff))} (${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%)`;
+    chg.className = "chg " + (diff >= 0 ? "up" : "down");
+  } else { chg.textContent = ""; }
+}
+
+function draw() {
+  view = data.slice(-days);
+  const W = chart.clientWidth, H = 300, L = 8, R = 64, T = 12, B = 26;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const gs = view.map(p => p.g);
+  let lo = Math.min(...gs), hi = Math.max(...gs);
+  const pad = (hi - lo) * 0.12 || 10; lo -= pad; hi += pad;
+  const x = i => L + (W - L - R) * (view.length === 1 ? 0.5 : i / (view.length - 1));
+  const y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  svg._x = x; svg._y = y; svg._L = L; svg._R = R; svg._W = W;
+
+  let s = "";
+  // 가로 눈금
+  const step = niceStep((hi - lo) / 4);
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
+    s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/>`;
+    s += `<text x="${W - R + 6}" y="${y(v) + 4}" font-size="11" fill="var(--muted)">$${v.toLocaleString("en-US")}</text>`;
+  }
+  // 날짜 라벨
+  const n = Math.min(view.length, W < 500 ? 4 : 6);
+  for (let k = 0; k < n; k++) {
+    const i = Math.round(k * (view.length - 1) / (n - 1 || 1));
+    const anchor = k === 0 ? "start" : k === n - 1 ? "end" : "middle";
+    s += `<text x="${x(i)}" y="${H - 6}" font-size="11" fill="var(--muted)" text-anchor="${anchor}">${shortDate(view[i].d)}</text>`;
+  }
+  const pts = view.map((p, i) => `${x(i).toFixed(1)},${y(p.g).toFixed(1)}`);
+  s += `<path d="M${pts.join("L")}L${x(view.length - 1)},${H - B}L${x(0)},${H - B}Z" fill="var(--fill)"/>`;
+  s += `<path d="M${pts.join("L")}" fill="none" stroke="var(--line)" stroke-width="2" stroke-linejoin="round"/>`;
+  s += `<g id="cursor" style="display:none"><line id="cl" y1="${T}" y2="${H - B}" stroke="var(--muted)" stroke-dasharray="3 3"/>`;
+  s += `<circle id="cc" r="5" fill="var(--line)" stroke="var(--bg)" stroke-width="2"/></g>`;
+  svg.innerHTML = s;
+
+  $("fxVal").textContent = fxRate().toLocaleString("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "원";
+  $("fxDate").textContent = fmtDate(data[data.length - 1].d) + " 기준";
+  hover = -1; tip.style.display = "none";
+  header(view.length - 1);
+}
+
+function niceStep(raw) {
+  const p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
+  return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p;
+}
+
+function pick(clientX) {
+  const r = svg.getBoundingClientRect(), px = clientX - r.left;
+  const { _L: L, _R: R, _W: W } = svg;
+  const i = Math.round((px - L) / (W - L - R) * (view.length - 1));
+  show(Math.max(0, Math.min(view.length - 1, i)));
+}
+
+function show(i) {
+  hover = i;
+  const p = view[i], cx = svg._x(i), cy = svg._y(p.g);
+  const cur = $("cursor"); cur.style.display = "";
+  $("cl").setAttribute("x1", cx); $("cl").setAttribute("x2", cx);
+  $("cc").setAttribute("cx", cx); $("cc").setAttribute("cy", cy);
+  tip.innerHTML = `${fmtDate(p.d)}<br><b>${usd(p.g)}</b> (${krw(p.g * fxRate())})`;
+  tip.style.display = "block";
+  const tw = tip.offsetWidth, W = chart.clientWidth;
+  let left = cx + 12; if (left + tw > W - 4) left = cx - tw - 12;
+  tip.style.left = Math.max(4, left) + "px";
+  tip.style.top = (cy < 80 ? cy + 16 : 6) + "px";
+  header(i);
+}
+
+function hide() {
+  hover = -1; tip.style.display = "none";
+  const cur = $("cursor"); if (cur) cur.style.display = "none";
+  header(view.length - 1);
+}
+
+svg.addEventListener("pointermove", e => pick(e.clientX));
+svg.addEventListener("pointerdown", e => pick(e.clientX));
+svg.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") hide(); });
+svg.addEventListener("touchmove", e => { if (e.touches[0]) pick(e.touches[0].clientX); }, { passive: true });
+document.addEventListener("pointerdown", e => { if (!chart.contains(e.target)) hide(); });
+
+document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".tabs button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  days = +b.dataset.days; draw();
+}));
+window.addEventListener("resize", draw);
+
+// 실시간 데이터 시도: 막히면 저장된 데이터를 그대로 사용
+async function fetchDay(date) {
+  const urls = [
+    `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@${date}/v1/currencies/usd.json`,
+    `https://${date}.currency-api.pages.dev/v1/currencies/usd.json`
+  ];
+  for (const u of urls) {
+    try {
+      const r = await fetch(u); if (!r.ok) continue;
+      const j = await r.json();
+      if (j.usd && j.usd.xau && j.usd.krw) return { d: j.date, g: +(1 / j.usd.xau).toFixed(2), k: +j.usd.krw.toFixed(2) };
+    } catch (e) { /* 다음 주소 시도 */ }
+  }
+  return null;
+}
+
+async function refresh() {
+  const latest = await fetchDay("latest");
+  if (!latest) { $("src").textContent = `저장된 데이터 (${fmtDate(BAKED[BAKED.length - 1].d)}까지)`; return; }
+  const have = new Map(data.map(p => [p.d, p]));
+  have.set(latest.d, latest);
+  // 저장된 데이터 이후 ~ 최신일 사이 빈 날짜 채우기
+  const missing = [];
+  const end = new Date(latest.d + "T00:00:00Z");
+  for (let t = new Date(end); missing.length < 95; t.setUTCDate(t.getUTCDate() - 1)) {
+    const ds = t.toISOString().slice(0, 10);
+    if (have.has(ds)) { if (ds < BAKED[BAKED.length - 1].d) break; continue; }
+    missing.push(ds);
+  }
+  const got = await Promise.all(missing.map(fetchDay));
+  got.forEach(p => { if (p) have.set(p.d, p); });
+  data = [...have.values()].sort((a, b) => a.d < b.d ? -1 : 1).slice(-90);
+  $("src").textContent = `실시간 조회 (${fmtDate(latest.d)} 기준)`;
+  draw();
+}
+
+draw();
+refresh();
+</script>
+</body>
+</html>
