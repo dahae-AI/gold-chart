@@ -101,7 +101,7 @@
     그래프 위에 마우스를 올리거나 손가락으로 누른 채 좌우로 움직이면 날짜별 가격이 나와요.
     괄호 안 원화는 날짜와 상관없이 <b>오늘 환율</b>로 계산한 값이에요.
     1돈·1g 가격은 국제 시세를 환산한 값이라 국내 금은방 가격(부가세·수수료 포함)과는 차이가 있어요.
-    예상 매장가는 환산값에 부가세 10%와 수수료 약 3%를 더한 값(살 때), 약 4%를 뺀 값(팔 때)으로 계산한 추정치예요.<br>
+    예상 매장가는 실제 매장 시세(2026.11.26~12.03)와 비교해 보정한 추정치예요. 환산값에 약 15.3%를 더한 값(살 때), 약 1.2%를 더한 값(팔 때)으로 계산해요.<br>
     데이터: <a href="https://github.com/fawazahmed0/exchange-api" target="_blank" rel="noopener">fawazahmed0/exchange-api</a> (일별 종가 기준, 실시간 시세와 차이가 있을 수 있어요) · <span id="src"></span>
   </div>
 </div>
@@ -118,8 +118,8 @@ const krw = v => "₩" + Math.round(v).toLocaleString("ko-KR");
 const fxRate = () => data[data.length - 1].k;
 const OZ = 31.1034768; // 1트로이온스 = 31.1034768g
 // 예상 매장가 비율: 실제 매장 가격과 비교해 보고 여기 숫자만 고치면 돼요
-const BUY_RATE = 1.10 * 1.03; // 살 때: 부가세 10% + 수수료 약 3%
-const SELL_RATE = 0.96;       // 팔 때: 약 4% 차감
+const BUY_RATE = 1.153; // 살 때: 실제 매장가 비교로 보정(평균 +15.3%)
+const SELL_RATE = 1.012;     // 팔 때: 실제 매장가 비교로 보정(평균 +1.2%)
 const fmtDate = d => { const [y, m, dd] = d.split("-"); return `${y}.${m}.${dd}`; };
 const shortDate = d => { const [, m, dd] = d.split("-"); return `${+m}/${+dd}`; };
 
