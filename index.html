@@ -42,15 +42,25 @@
   .tip b { font-size: 14px; }
   .foot { font-size: 11px; color: var(--muted); margin-top: 8px; line-height: 1.6; }
   .foot a { color: var(--muted); }
+  .units { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .unit { background: var(--chip); border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px;
+    font-size: 13px; font-variant-numeric: tabular-nums; }
+  .unit .u { color: var(--muted); margin-right: 6px; }
+  .unit b { font-weight: 600; }
+  .tip .sub { color: var(--muted); font-size: 12px; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="head">
     <div>
-      <p class="title">금 시세 (국제 현물, 1트로이온스 기준)</p>
+      <p class="title">금 시세 (국제 현물 · 1트로이온스 = 31.1g)</p>
       <div class="price"><span id="pUsd">—</span> <span class="krw" id="pKrw"></span></div>
       <div class="sel"><span id="pDate"></span> <span class="chg" id="pChg"></span></div>
+      <div class="units">
+        <span class="unit"><span class="u">1돈 (3.75g)</span><b id="pDonUsd"></b> <span id="pDonKrw"></span></span>
+        <span class="unit"><span class="u">1g</span><b id="pGUsd"></b> <span id="pGKrw"></span></span>
+      </div>
     </div>
     <div class="fx" aria-label="오늘 환율">
       <div class="lbl">USD/KRW 환율</div>
@@ -72,7 +82,8 @@
 
   <div class="foot">
     그래프 위에 마우스를 올리거나 손가락으로 누른 채 좌우로 움직이면 날짜별 가격이 나와요.
-    괄호 안 원화는 날짜와 상관없이 <b>오늘 환율</b>로 계산한 값이에요.<br>
+    괄호 안 원화는 날짜와 상관없이 <b>오늘 환율</b>로 계산한 값이에요.
+    1돈·1g 가격은 국제 시세를 환산한 값이라 국내 금은방 가격(부가세·수수료 포함)과는 차이가 있어요.<br>
     데이터: <a href="https://github.com/fawazahmed0/exchange-api" target="_blank" rel="noopener">fawazahmed0/exchange-api</a> (일별 종가 기준, 실시간 시세와 차이가 있을 수 있어요) · <span id="src"></span>
   </div>
 </div>
@@ -87,6 +98,7 @@ const svg = $("svg"), tip = $("tip"), chart = $("chart");
 const usd = v => "$" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const krw = v => "₩" + Math.round(v).toLocaleString("ko-KR");
 const fxRate = () => data[data.length - 1].k;
+const OZ = 31.1034768; // 1트로이온스 = 31.1034768g
 const fmtDate = d => { const [y, m, dd] = d.split("-"); return `${y}.${m}.${dd}`; };
 const shortDate = d => { const [, m, dd] = d.split("-"); return `${+m}/${+dd}`; };
 
@@ -94,6 +106,9 @@ function header(i) {
   const p = view[i], prev = i > 0 ? view[i - 1] : null;
   $("pUsd").textContent = usd(p.g);
   $("pKrw").textContent = `(${krw(p.g * fxRate())})`;
+  const g1 = p.g / OZ, don = g1 * 3.75;
+  $("pDonUsd").textContent = usd(don); $("pDonKrw").textContent = `(${krw(don * fxRate())})`;
+  $("pGUsd").textContent = usd(g1); $("pGKrw").textContent = `(${krw(g1 * fxRate())})`;
   $("pDate").textContent = fmtDate(p.d) + (i === view.length - 1 && hover < 0 ? " 기준" : "");
   const chg = $("pChg");
   if (prev) {
@@ -159,7 +174,9 @@ function show(i) {
   const cur = $("cursor"); cur.style.display = "";
   $("cl").setAttribute("x1", cx); $("cl").setAttribute("x2", cx);
   $("cc").setAttribute("cx", cx); $("cc").setAttribute("cy", cy);
-  tip.innerHTML = `${fmtDate(p.d)}<br><b>${usd(p.g)}</b> (${krw(p.g * fxRate())})`;
+  const don = p.g / OZ * 3.75;
+  tip.innerHTML = `${fmtDate(p.d)}<br><b>${usd(p.g)}</b> (${krw(p.g * fxRate())})` +
+    `<br><span class="sub">1돈 ${usd(don)} (${krw(don * fxRate())})</span>`;
   tip.style.display = "block";
   const tw = tip.offsetWidth, W = chart.clientWidth;
   let left = cx + 12; if (left + tw > W - 4) left = cx - tw - 12;
