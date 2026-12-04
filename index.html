@@ -231,8 +231,8 @@ window.addEventListener("resize", draw);
 // 실시간 데이터 시도: 막히면 저장된 데이터를 그대로 사용
 async function fetchDay(date) {
   const urls = [
-    `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@${date}/v1/currencies/usd.json`,
-    `https://${date}.currency-api.pages.dev/v1/currencies/usd.json`
+    `https://${date}.currency-api.pages.dev/v1/currencies/usd.json`,
+    `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@${date}/v1/currencies/usd.json`
   ];
   for (const u of urls) {
     try {
